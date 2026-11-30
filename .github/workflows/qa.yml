@@ -1,0 +1,40 @@
+# Automated QA for ISLAND (same process as Dino World).
+# - Every pull request: typecheck, build, then run the game tests in a phone-sized browser. Red = do not merge.
+# - Every merge to main: run the suite again.
+name: QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Game tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Run game tests (skipped until the game exists)
+        run: |
+          if ls tests/*.spec.ts >/dev/null 2>&1; then npx playwright test; else echo "No tests yet"; fi
+        env:
+          CI: '1'
+      - name: Upload report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
